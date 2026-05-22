@@ -1,0 +1,9 @@
+Windows 可执行文件需在本机（Windows）打包后才会出现在此目录。
+
+在项目根目录打开 cmd，执行：
+
+  scripts\build_all.bat
+
+完成后将得到：
+  Pdf2Word\Pdf2Word.exe  （或单文件 Pdf2Word.exe）
+

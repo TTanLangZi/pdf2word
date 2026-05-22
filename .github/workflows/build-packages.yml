@@ -1,0 +1,102 @@
+name: build-packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            platform: macos
+            spec: true
+          - os: windows-latest
+            platform: windows
+            spec: false
+          - os: ubuntu-latest
+            platform: linux
+            spec: false
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-build.txt
+
+      - name: Build
+        run: |
+          if [ "${{ matrix.spec }}" = "true" ]; then
+            python scripts/build.py --spec --clean
+          else
+            python scripts/build.py --clean
+          fi
+        shell: bash
+
+      - name: Copy to 运行包 layout
+        shell: bash
+        run: |
+          mkdir -p "运行包/${{ matrix.platform }}"
+          if [ "${{ matrix.platform }}" = "macos" ]; then
+            cp -R dist/Pdf2Word.app "运行包/macos/" 2>/dev/null || cp -R dist/Pdf2Word "运行包/macos/"
+          elif [ "${{ matrix.platform }}" = "windows" ]; then
+            cp -R dist/Pdf2Word "运行包/windows/" || cp dist/Pdf2Word.exe "运行包/windows/"
+          else
+            cp -R dist/Pdf2Word "运行包/linux/"
+          fi
+          ls -la "运行包/${{ matrix.platform }}"
+
+      - name: Upload platform package
+        uses: actions/upload-artifact@v4
+        with:
+          name: 运行包-${{ matrix.platform }}
+          path: 运行包/${{ matrix.platform }}
+          if-no-files-found: error
+
+  merge-readme:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: 运行包-*
+          merge-multiple: false
+
+      - name: Assemble 运行包
+        run: |
+          mkdir -p 运行包
+          for d in artifacts/运行包-*; do
+            name=$(basename "$d" | sed 's/运行包-//')
+            mkdir -p "运行包/$name"
+            cp -R "$d"/* "运行包/$name/" 2>/dev/null || cp -R "$d"/. "运行包/$name/"
+          done
+          cat > 运行包/README.md <<'EOF'
+          # 运行包
+
+          由 GitHub Actions 自动构建的多平台可执行文件。
+
+          | 目录 | 运行方式 |
+          |------|----------|
+          | macos/ | 双击 Pdf2Word.app |
+          | windows/ | Pdf2Word/Pdf2Word.exe |
+          | linux/ | Pdf2Word/Pdf2Word |
+
+          EOF
+          find 运行包 -maxdepth 2 -type f -o -type d | head -30
+
+      - name: Upload full 运行包
+        uses: actions/upload-artifact@v4
+        with:
+          name: 运行包-全平台
+          path: 运行包

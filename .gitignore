@@ -1,0 +1,15 @@
+.venv/
+.cache/
+__pycache__/
+*.py[cod]
+.idea/
+build/
+dist/
+运行包/macos/**
+运行包/windows/Pdf2Word*
+运行包/linux/Pdf2Word*
+!运行包/README.md
+!运行包/windows/在此系统上构建.txt
+!运行包/linux/在此系统上构建.txt
+*.spec.bak
+main.spec

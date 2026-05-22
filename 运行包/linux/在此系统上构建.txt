@@ -1,0 +1,11 @@
+Linux 可执行文件需在 Linux 系统上打包后才会出现在此目录。
+
+在项目根目录执行：
+
+  chmod +x scripts/build_all.sh
+  ./scripts/build_all.sh
+
+完成后将得到：
+  Pdf2Word/Pdf2Word
+
+也可将 GitHub Actions 产物「运行包-linux」解压到本文件夹。
