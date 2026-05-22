@@ -35,6 +35,15 @@ RELEASE = ROOT / "运行包"
 
 APP_NAME = "Pdf2Word"
 
+
+def _log(msg: str) -> None:
+    """避免 Windows CI 控制台 cp1252 无法输出中文。"""
+    try:
+        print(msg)
+    except UnicodeEncodeError:
+        print(msg.encode("ascii", errors="replace").decode("ascii"))
+
+
 HIDDEN_IMPORTS = [
     "pdf2docx",
     "pdf2docx.converter",
@@ -65,7 +74,7 @@ def ensure_pyinstaller() -> None:
     try:
         import PyInstaller  # noqa: F401
     except ImportError:
-        print("正在安装打包依赖 pyinstaller …")
+        _log("Installing pyinstaller...")
         subprocess.check_call(
             [sys.executable, "-m", "pip", "install", "-r", str(ROOT / "requirements-build.txt")],
             cwd=ROOT,
@@ -76,7 +85,7 @@ def clean_build_dirs() -> None:
     for path in (BUILD, DIST):
         if path.exists():
             shutil.rmtree(path)
-            print(f"已删除: {path}")
+            _log(f"Removed: {path}")
     auto_spec = ROOT / "main.spec"
     if auto_spec.exists():
         auto_spec.unlink()
@@ -107,8 +116,8 @@ def run_pyinstaller_cli(onefile: bool, do_clean: bool) -> int:
     if do_clean:
         clean_build_dirs()
     cmd = base_pyinstaller_args(onefile=onefile)
-    print(f"平台: {detect_platform()} ({platform.platform()})")
-    print("执行:", " ".join(cmd))
+    _log(f"Platform: {detect_platform()} ({platform.platform()})")
+    _log("Run: " + " ".join(cmd))
     return subprocess.call(cmd, cwd=ROOT)
 
 
@@ -116,8 +125,8 @@ def run_pyinstaller_spec(do_clean: bool) -> int:
     if do_clean:
         clean_build_dirs()
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", str(SPEC)]
-    print(f"平台: {detect_platform()} ({platform.platform()})")
-    print("执行:", " ".join(cmd))
+    _log(f"Platform: {detect_platform()} ({platform.platform()})")
+    _log("Run: " + " ".join(cmd))
     return subprocess.call(cmd, cwd=ROOT)
 
 
@@ -164,17 +173,17 @@ def copy_to_release(artifacts: list[Path], target: Path) -> None:
             shutil.copytree(src, dest, symlinks=True)
         else:
             shutil.copy2(src, dest)
-        print(f"  → {dest.relative_to(ROOT)}")
+        _log(f"  -> {dest.relative_to(ROOT)}")
 
 
 def install_to_release(*, onefile: bool, plat_name: str | None) -> bool:
     artifacts = collect_artifacts_from_dist(onefile)
     if not artifacts:
-        print("未在 dist/ 找到产物，请检查 PyInstaller 输出。")
+        _log("No artifacts in dist/. Check PyInstaller output.")
         return False
 
     dest = platform_dir(plat_name)
-    print(f"\n复制到运行包: {dest.relative_to(ROOT)}/")
+    _log(f"\nCopy to: {dest.relative_to(ROOT)}/")
     copy_to_release(artifacts, dest)
     return True
 
@@ -205,9 +214,9 @@ def main() -> int:
 
     plat = args.platform or detect_platform()
     if plat != detect_platform():
-        print(
-            f"警告: 当前系统为 {detect_platform()}，却指定 --platform {plat}。"
-            " PyInstaller 无法交叉编译，请在对应系统上执行打包。"
+        _log(
+            f"Warning: host={detect_platform()}, requested --platform {plat}. "
+            "Cross-compile is not supported."
         )
         return 1
 
@@ -220,17 +229,17 @@ def main() -> int:
         onefile = args.onefile
 
     if code != 0:
-        print("打包失败，退出码:", code)
+        _log(f"Build failed, exit code: {code}")
         return code
 
     if args.no_copy:
-        print("构建完成（未复制到运行包）:", DIST.resolve())
+        _log(f"Build done (dist only): {DIST.resolve()}")
         return 0
 
     if not install_to_release(onefile=onefile, plat_name=plat):
         return 1
 
-    print(f"\n完成: {platform_dir(plat).resolve()}")
+    _log(f"\nDone: {platform_dir(plat).resolve()}")
     return 0
 
 
